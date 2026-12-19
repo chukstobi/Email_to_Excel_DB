@@ -212,6 +212,8 @@ QUOTE_RENAME = {
 
     "INSURED": "INSURED",
 
+    "NSURED": "INSURED",
+
     "INSURED NAME": "INSURED",
 
     "PROPOSER": "INSURED",
@@ -243,6 +245,10 @@ QUOTE_RENAME = {
     "COMMENT": "STATUS",
 
     "POLICY NUMBER": "POLICY_NUMBER",
+    
+    "POLICY NO": "POLICY_NUMBER",
+    
+    "POLICY_NO": "POLICY_NUMBER",
 
     "PREMIUM N": "PREMIUM_NGN",
 
@@ -258,6 +264,8 @@ QUOTE_RENAME = {
 UNDEBITED_RENAME = {
 
     "INSURED": "INSURED",
+
+    "NSURED": "INSURED",
 
     "INSURED NAME": "INSURED",
 
@@ -403,6 +411,57 @@ def get_table_context(table):
 
     return " ".join(parts).upper()
 
+def promote_report_headers(df):
+    """Identify actual column headers beneath a report title."""
+
+    df = df.copy()
+
+    expected_headers = {
+        "INSURED",
+        "INSURED NAME",
+        "NSURED NAME",
+        "PROSPECT",
+        "PROPOSER",
+        "CLASS",
+        "POLICY CLASS",
+        "INTERMEDIARIES",
+        "INTERMEDIARY",
+        "BROKER",
+        "BROKER AGENT",
+        "TRANSACTION TYPE",
+        "TRNS TYPE",
+        "AMOUNT N",
+        "PREMIUM N",
+    }
+
+    current_headers = {
+        normalize_column(col)
+        for col in df.columns
+    }
+
+    # Keep existing headers if already correctly identified.
+    if len(current_headers & expected_headers) >= 2:
+        return df
+
+    # Search the first four rows for actual column headings.
+    for row_index in range(min(4, len(df))):
+
+        candidate = [
+            str(value).strip()
+            for value in df.iloc[row_index].tolist()
+        ]
+
+        matches = {
+            normalize_column(value)
+            for value in candidate
+        } & expected_headers
+
+        if len(matches) >= 2:
+            df.columns = candidate
+            df = df.iloc[row_index + 1:].reset_index(drop=True)
+            return df
+
+    return df
 
 def read_html_table(table):
     """Convert one HTML table into a cleaned DataFrame."""
@@ -412,8 +471,9 @@ def read_html_table(table):
     if not frames:
         raise ValueError("Could not read an HTML table.")
 
-    # Each HTML table should produce one DataFrame.
-    return clean_dataframe(frames[0])
+    df = promote_report_headers(frames[0])
+
+    return clean_dataframe(df)
 
 
 def score_table(df, context, target):
@@ -806,6 +866,12 @@ def append_dataframe(ws, df):
                 column=destination_column,
                 value=value
             )
+
+            if normalize_column(source_column) == "POLICY NUMBER":
+                ws.cell(
+                    row=next_row,
+                    column=destination_column
+                ).number_format = "@"
 
         next_row += 1
 
