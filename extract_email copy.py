@@ -760,14 +760,23 @@ def get_message_id(html_path, metadata):
 
 def get_reporting_date(metadata):
 
-    report_date = metadata.get("reporting_date")
+    report_date = (
+        metadata.get("reporting_date")
+        or metadata["received_date"]
+    )
 
-    if report_date:
-        return str(report_date).strip()
+    # Convert to a proper datetime
+    date_value = pd.to_datetime(
+        report_date,
+        errors="raise",
+        utc=True
+    )
 
-    return str(
-        metadata["received_date"]
-    ).strip()
+    # Convert UTC to Nigeria time
+    date_value = date_value.tz_convert("Africa/Lagos")
+
+    # Return a real Python date
+    return date_value.date()
 
 def get_sheet_headers(ws):
     """Read worksheet headers from row 1."""
@@ -867,11 +876,18 @@ def append_dataframe(ws, df):
                 value=value
             )
 
+            if normalize_column(source_column) == "REPORTING DATE":
+                            ws.cell(
+                                row=next_row,
+                                column=destination_column
+                            ).number_format = "mm/dd/yy"
+
             if normalize_column(source_column) == "POLICY NUMBER":
                 ws.cell(
                     row=next_row,
                     column=destination_column
                 ).number_format = "@"
+
 
         next_row += 1
 
