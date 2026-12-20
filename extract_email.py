@@ -8,250 +8,258 @@ import json
 # =====================================================
 # CONFIGURATION
 # =====================================================
+try: 
+    file_path = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\emails\AAMkAGFkOTAxZWVmLWZhM2UtNDEwYy1hMzc1LWE4NWM0NjY1ZDQ3YgBGAAAAAABKHM5Dibf1QoeX99AFp-_lBwATGzNCM6ZhTqrxWlZ0qce-AAAAAAEMAAATGzNCM6ZhTqrxWlZ0qce-AAGuiQjjAAA=.html"
 
-file_path = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\emails\AAMkAGFkOTAxZWVmLWZhM2UtNDEwYy1hMzc1LWE4NWM0NjY1ZDQ3YgBGAAAAAABKHM5Dibf1QoeX99AFp-_lBwATGzNCM6ZhTqrxWlZ0qce-AAAAAAEMAAATGzNCM6ZhTqrxWlZ0qce-AAGuiQjjAAA=.html"
+    master_file = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\Quotes_and_Undebited.xlsx"
 
-master_file = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\Quotes_and_Undebited.xlsx"
-
-incoming_folder = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\incoming_emails"
-processed_folder = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\processed_emails"
-
-json_file = file_path.replace(".html", ".json")
-
-def process_email(file_path):
-    message_id = os.path.splitext(
-        os.path.basename(file_path)
-    )[0]
-
+    incoming_folder = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\incoming_emails"
+    processed_folder = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\processed_emails"
+    failed_folder = r"C:\Users\g-chukwuma\OneDrive - Leadway Assurance Company Ltd\Documents\WeeklyReportAutomation\failed_emails"
+    
     json_file = file_path.replace(".html", ".json")
-    with open(json_file, "r") as f:
-        metadata = json.load(f)
 
-    reporting_date = metadata["received_date"]
-    source_email = metadata["sender"]
+    def process_email(file_path):
+        message_id = os.path.splitext(
+            os.path.basename(file_path)
+        )[0]
 
-    ##BRANCH MAPPING
+        json_file = file_path.replace(".html", ".json")
+        with open(json_file, "r") as f:
+            metadata = json.load(f)
 
-    branch_map = pd.read_excel(
-        master_file,
-        sheet_name="Branch Mapping"
-    )
+        reporting_date = metadata["received_date"]
+        source_email = metadata["sender"]
 
-    sender_record = branch_map[
-        branch_map["Sender Email"].str.lower() ==
-        source_email.lower()
-    ]
+        ##BRANCH MAPPING
 
-    if sender_record.empty:
-
-        raise Exception(
-            f"Sender {source_email} not found in Branch Mapping sheet"
+        branch_map = pd.read_excel(
+            master_file,
+            sheet_name="Branch Mapping"
         )
 
-    branch = sender_record.iloc[0]["Branch"]
-    region = "Lagos"
+        sender_record = branch_map[
+            branch_map["Sender Email"].str.lower() ==
+            source_email.lower()
+        ]
 
+        if sender_record.empty:
 
-
-
-    # =====================================================
-    # DUPLICATE CHECK
-    # =====================================================
-
-    def already_processed(workbook_path, message_id):
-
-        try:
-            log_df = pd.read_excel(
-                workbook_path,
-                sheet_name="IMPORT_LOG"
+            raise Exception(
+                f"Sender {source_email} not found in Branch Mapping sheet"
             )
 
-            return str(message_id) in \
-                log_df["Message ID"].astype(str).values
-
-        except Exception:
-            return False
+        branch = sender_record.iloc[0]["Branch"]
+        region = "Lagos"
 
 
-    if already_processed(master_file, message_id):
-        print("Email already processed.")
-        exit()
 
-    # =====================================================
-    # APPEND FUNCTION
-    # =====================================================
 
-    def append_to_sheet(file_path, sheet_name, dataframe):
+        # =====================================================
+        # DUPLICATE CHECK
+        # =====================================================
 
-        workbook = load_workbook(file_path)
+        def already_processed(workbook_path, message_id):
 
-        worksheet = workbook[sheet_name]
-
-        next_row = worksheet.max_row
-
-        while next_row > 1:
-
-            if any(
-                cell.value is not None
-                for cell in worksheet[next_row]
-            ):
-                break
-
-            next_row -= 1
-
-        next_row += 1
-
-        for row in dataframe.values.tolist():
-
-            for col_num, value in enumerate(row, start=1):
-
-                worksheet.cell(
-                    row=next_row,
-                    column=col_num,
-                    value=value
+            try:
+                log_df = pd.read_excel(
+                    workbook_path,
+                    sheet_name="IMPORT_LOG"
                 )
+
+                return str(message_id) in \
+                    log_df["Message ID"].astype(str).values
+
+            except Exception:
+                return False
+
+
+        if already_processed(master_file, message_id):
+            print("Email already processed.")
+            exit()
+
+        # =====================================================
+        # APPEND FUNCTION
+        # =====================================================
+
+        def append_to_sheet(file_path, sheet_name, dataframe):
+
+            workbook = load_workbook(file_path)
+
+            worksheet = workbook[sheet_name]
+
+            next_row = worksheet.max_row
+
+            while next_row > 1:
+
+                if any(
+                    cell.value is not None
+                    for cell in worksheet[next_row]
+                ):
+                    break
+
+                next_row -= 1
 
             next_row += 1
 
-        workbook.save(file_path)
+            for row in dataframe.values.tolist():
 
-    # =====================================================
-    # READ HTML TABLES
-    # =====================================================
+                for col_num, value in enumerate(row, start=1):
 
-    tables = pd.read_html(file_path)
+                    worksheet.cell(
+                        row=next_row,
+                        column=col_num,
+                        value=value
+                    )
 
-    major_quote = tables[0]
-    major_quote.columns = major_quote.iloc[0]
-    major_quote = major_quote[1:].reset_index(drop=True)
-    undebited = tables[4]
-    undebited.columns = undebited.iloc[0]
-    undebited = undebited[1:].reset_index(drop=True)
+                next_row += 1
 
-    if "S/N" in major_quote.columns:
-        major_quote = major_quote.drop(columns=["S/N"])
+            workbook.save(file_path)
 
-    if "S/N" in undebited.columns:
-        undebited = undebited.drop(columns=["S/N"])
-    # =====================================================
-    # CLEAN COLUMN NAMES
-    # =====================================================
+        # =====================================================
+        # READ HTML TABLES
+        # =====================================================
 
-    major_quote.columns = major_quote.columns.astype(str).str.strip()
-    undebited.columns = undebited.columns.astype(str).str.strip()
+        tables = pd.read_html(file_path)
 
-    # =====================================================
-    # REMOVE SERIAL NUMBER COLUMN
-    # =====================================================
+        major_quote = tables[0]
+        major_quote.columns = major_quote.iloc[0]
+        major_quote = major_quote[1:].reset_index(drop=True)
+        undebited = tables[4]
+        undebited.columns = undebited.iloc[0]
+        undebited = undebited[1:].reset_index(drop=True)
 
-    for df in [major_quote, undebited]:
+        if "S/N" in major_quote.columns:
+            major_quote = major_quote.drop(columns=["S/N"])
 
-        cols_to_drop = []
+        if "S/N" in undebited.columns:
+            undebited = undebited.drop(columns=["S/N"])
+        # =====================================================
+        # CLEAN COLUMN NAMES
+        # =====================================================
 
-        for col in df.columns:
+        major_quote.columns = major_quote.columns.astype(str).str.strip()
+        undebited.columns = undebited.columns.astype(str).str.strip()
 
-            clean_col = str(col).strip().upper()
+        # =====================================================
+        # REMOVE SERIAL NUMBER COLUMN
+        # =====================================================
 
-            if clean_col in [
-                "S/N",
-                "SN",
-                "SNO",
-                "SERIAL NO",
-                "SERIAL NUMBER"
-            ]:
-                cols_to_drop.append(col)
+        for df in [major_quote, undebited]:
 
-        if cols_to_drop:
-            df.drop(columns=cols_to_drop, inplace=True)
+            cols_to_drop = []
 
-    # =====================================================
-    # ADD AUDIT FIELDS
-    # =====================================================
+            for col in df.columns:
 
-    for df in [major_quote, undebited]:
+                clean_col = str(col).strip().upper()
 
-        df["REPORTING_DATE"] = reporting_date
-        df["BRANCH"] = branch
-        df["REGION"] = region
-        df["SOURCE_EMAIL"] = source_email
+                if clean_col in [
+                    "S/N",
+                    "SN",
+                    "SNO",
+                    "SERIAL NO",
+                    "SERIAL NUMBER"
+                ]:
+                    cols_to_drop.append(col)
 
-    # =====================================================
-    # RENAME COLUMNS
-    # =====================================================
+            if cols_to_drop:
+                df.drop(columns=cols_to_drop, inplace=True)
 
-    major_quote = major_quote.rename(columns={
-        "PROPOSER": "INSURED",
-        "CLASS": "POLICY_CLASS",
-        "INTERMEDIARIES": "BROKER",
-        "PREMIUM(N)": "PREMIUM_NGN",
-        "PREMIUM($)": "PREMIUM_USD",
-        "PREMIUM(EUR)": "PREMIUM_EURO"
-    })
+        # =====================================================
+        # ADD AUDIT FIELDS
+        # =====================================================
 
-    undebited = undebited.rename(columns={
-        "POLICY CLASS": "POLICY_CLASS",
-        "INTERMEDIARIES": "BROKER",
-        "AMOUNT (N)": "PREMIUM_NGN",
-        "AMOUNT (USD)": "PREMIUM_USD",
-        "TRANSACTION TYPE": "TRANSACTION_TYPE",
-        "DATE OF INSTRUCTIONS": "DATE_SHARED"
-    })
+        for df in [major_quote, undebited]:
 
-    # =====================================================
-    # APPEND TO MAIN WORKBOOK
-    # =====================================================
+            df["REPORTING_DATE"] = reporting_date
+            df["BRANCH"] = branch
+            df["REGION"] = region
+            df["SOURCE_EMAIL"] = source_email
 
-    append_to_sheet(
-        master_file,
-        "Major Quote Headers",
-        major_quote
-    )
+        # =====================================================
+        # RENAME COLUMNS
+        # =====================================================
 
-    append_to_sheet(
-        master_file,
-        "Undebited Headers",
-        undebited
-    )
+        major_quote = major_quote.rename(columns={
+            "PROPOSER": "INSURED",
+            "CLASS": "POLICY_CLASS",
+            "INTERMEDIARIES": "BROKER",
+            "PREMIUM(N)": "PREMIUM_NGN",
+            "PREMIUM($)": "PREMIUM_USD",
+            "PREMIUM(EUR)": "PREMIUM_EURO"
+        })
 
-    # =====================================================
-    # UPDATE IMPORT LOG
-    # =====================================================
+        undebited = undebited.rename(columns={
+            "POLICY CLASS": "POLICY_CLASS",
+            "INTERMEDIARIES": "BROKER",
+            "AMOUNT (N)": "PREMIUM_NGN",
+            "AMOUNT (USD)": "PREMIUM_USD",
+            "TRANSACTION TYPE": "TRANSACTION_TYPE",
+            "DATE OF INSTRUCTIONS": "DATE_SHARED"
+        })
 
-    log_record = pd.DataFrame([{
-        "Message ID": message_id,
-        "Sender": source_email,
-        "Subject": "Weekly Report",
-        "Processing Date": datetime.now(),
-        "Major Quote Rows": len(major_quote),
-        "Undebited Rows": len(undebited),
-        "Status": "SUCCESS"
-    }])
+        # =====================================================
+        # APPEND TO MAIN WORKBOOK
+        # =====================================================
 
-    append_to_sheet(
-        master_file,
-        "IMPORT_LOG",
-        log_record
-    )
+        append_to_sheet(
+            master_file,
+            "Major Quote Headers",
+            major_quote
+        )
 
-    print("Import completed successfully.")
+        append_to_sheet(
+            master_file,
+            "Undebited Headers",
+            undebited
+        )
 
-for file in os.listdir(incoming_folder):
+        # =====================================================
+        # UPDATE IMPORT LOG
+        # =====================================================
 
-    if file.endswith(".html"):
+        log_record = pd.DataFrame([{
+            "Message ID": message_id,
+            "Sender": source_email,
+            "Subject": "Weekly Report",
+            "Processing Date": datetime.now(),
+            "Major Quote Rows": len(major_quote),
+            "Undebited Rows": len(undebited),
+            "Status": "SUCCESS"
+        }])
 
-        process_email(
-            os.path.join(
+        append_to_sheet(
+            master_file,
+            "IMPORT_LOG",
+            log_record
+        )
+
+        print("Import completed successfully.")
+
+    for file in os.listdir(incoming_folder):
+
+        if file.endswith(".html"):
+
+            file_path = os.path.join(
                 incoming_folder,
                 file
             )
-        )
 
-shutil.move(
+            process_email(file_path)
+
+    shutil.move(
+        file_path,
+        processed_folder
+    )
+
+    shutil.move(
+        json_file,
+        processed_folder
+    )
+
+except Exception as e:
+    shutil.move(
     file_path,
-    processed_folder
-)
-
-shutil.move(
-    json_file,
-    processed_folder
-)
+    failed_folder
+    )
+    print(e)
